@@ -17,6 +17,7 @@ GitHub無料プランの場合は基本的にPublicリポジトリを使いま�
 
 - [参考にした論文と設計理由](literature.html)（公開ページ: https://harumorit.github.io/harmony-research-lab/literature.html）
 - [実験結果・手順・限界・新規性](research-results.html)（公開ページ: https://harumorit.github.io/harmony-research-lab/research-results.html）
+- [参照和音の実験デモ](reference-chord-demo.html)（専門家木の注釈を利用し、JHT由来データの利用条件はCC BY-NC-SA 4.0）
 - [統合システム](index.html)（公開ページ: https://harumorit.github.io/harmony-research-lab/）
 
 **主要な実測結果（森田・2026-12-08）**
