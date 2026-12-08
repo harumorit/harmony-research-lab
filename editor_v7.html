@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>構文木エディタ v7 - 長短調・拡張辞書対応</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#2563eb; --accent2:#1e40af; --soft:#eff6ff; --danger:#dc2626;
+    --ok:#059669; --warn:#d97706; --cat:#1d4ed8; --rule:#0f766e; --violet:#7c3aed;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:28px 20px 18px;background:linear-gradient(135deg,#111827,#1e3a8a);color:#fff}
+  header h1{margin:0 0 8px;font-size:28px;letter-spacing:.02em}
+  header p{margin:0;opacity:.92;line-height:1.65}
+  main{max-width:1240px;margin:0 auto;padding:22px 16px 44px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.06);padding:18px;margin-bottom:16px}
+  h2{font-size:19px;margin:0 0 14px} h3{font-size:15px;margin:17px 0 9px;color:#374151}
+  textarea,input,select{width:100%;border:1px solid var(--line);border-radius:11px;padding:10px;font-size:14px;background:#fff;color:#111827}
+  textarea{min-height:135px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;line-height:1.5}
+  button{border:0;border-radius:999px;padding:9px 13px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;margin:5px 5px 0 0}
+  button:hover{background:var(--accent2)} button:disabled{opacity:.45;cursor:not-allowed}
+  button.secondary{background:#e5e7eb;color:#111827} button.secondary:hover{background:#d1d5db}
+  button.ghost{background:#fff;color:#374151;border:1px solid var(--line)}
+  button.danger{background:var(--danger)} button.ok{background:var(--ok)} button.warn{background:var(--warn)}
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:0;margin-top:8px}
+  .hint,.small{font-size:13px;color:var(--muted);line-height:1.65;margin:8px 0 0}
+  .hidden{display:none}.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sideRow{display:grid;grid-template-columns:112px 1fr;gap:8px;align-items:center;margin:8px 0}
+  .notice{border-left:5px solid var(--accent);background:#eff6ff;border-radius:12px;padding:12px;font-size:13px;line-height:1.7;color:#1f2937}
+  .warningBox{border-left-color:var(--warn);background:#fffbeb}.errorBox{border-left-color:var(--danger);background:#fef2f2}
+  .statusBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .badge{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;font-size:12px;font-weight:800;background:#eef2ff;color:#3730a3}
+  .badge.ok{background:#ecfdf5;color:#047857}.badge.warn{background:#fffbeb;color:#b45309}.badge.error{background:#fef2f2;color:#b91c1c}
+  .treeVisual{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;min-height:280px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:13px;line-height:1.55}
+  .vNode{display:inline-block;border:1px solid #cbd5e1;border-radius:8px;padding:4px 9px;background:#fff;margin:2px 0;cursor:pointer;font:inherit}
+  .vNode:hover{box-shadow:0 0 0 2px #bfdbfe}.vNode.selected{box-shadow:0 0 0 3px #60a5fa}
+  .vNode.catNode{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:800}
+  .vNode.tokenNode{border-color:#bbf7d0;background:#f0fdf4;color:#047857;font-weight:800}
+  .vNode.expectNode{border-color:#fecaca;background:#fef2f2;color:#dc2626;font-weight:900}
+  .vNode.invalidNode{outline:2px solid #f59e0b;outline-offset:1px}
+  .vRule{color:var(--rule);font-weight:700;font-size:11px;margin-left:5px}
+  .vChildren{margin-left:24px}.vChild{position:relative;margin:4px 0;padding-left:18px}
+  .vChild::before{content:"";position:absolute;left:0;top:.95em;width:14px;border-top:2px solid #64748b}
+  .vChild::after{content:"";position:absolute;left:0;top:-8px;bottom:.78em;border-left:2px solid #64748b}
+  .vChild.last::after{bottom:calc(100% - .95em)}
+  .vChild.unconfirmed::before{border-top-style:dashed;border-top-color:#dc2626}
+  .vChild.unconfirmed::after{border-left-style:dashed;border-left-color:#dc2626}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 0 10px}
+  .legendLine{display:inline-flex;align-items:center;gap:5px}.legendLine::before{content:"";display:inline-block;width:28px;border-top:2px solid #64748b}
+  .legendLine.dashed::before{border-top-style:dashed;border-color:#dc2626}
+  .legendChip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 8px}
+  .treePretty,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:12.5px;line-height:1.6;white-space:pre;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto}
+  pre{background:#0f172a;color:#e5e7eb;max-height:280px}.expect{color:var(--danger);font-weight:900}.token{color:var(--ok);font-weight:800}.cat{color:var(--cat);font-weight:800}.ruleText{color:var(--rule);font-weight:700}.branch{color:#94a3b8}
+  .candidateBox{border:1px solid #bfdbfe;background:#f8fbff;border-radius:12px;padding:12px;margin-top:10px}
+  .candidateList{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.candidate{font-size:12px;border:1px solid #bfdbfe;background:#fff;border-radius:999px;padding:5px 8px;color:#1e40af;font-weight:700}
+  .issueList{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.65}.issueList li.error{color:#b91c1c}.issueList li.warn{color:#b45309}
+  table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:7px;text-align:left;vertical-align:top}th{background:#f9fafb}
+  .sourceBox{border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;padding:12px;font-size:13px;line-height:1.7}.sourceBox b{color:#1d4ed8}
+  @media(max-width:960px){.grid{grid-template-columns:1fr}.split{grid-template-columns:1fr}header h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>構文木エディタ v7 <small style="font-size:14px;opacity:.7">｜12調連動・Parser直結</small></h1>
+  <p>Chart Parser v13と連携し、文法規則に沿った編集・コード再出力・親画面への返送を行う研究用エディタです。</p>
+</header>
+<main>
+<div class="grid">
+<section>
+  <div class="card">
+    <h2>1. 構文木JSONを読み込む</h2><p class="hint">解析キー：<b id="editorKeyLabel">C Major</b>（Parserからの連携時に自動設定） <select id="editorKeySelect" onchange="editorSetKey(this.value)" style="display:inline-block;width:auto"><option>C</option><option>C#</option><option>Db</option><option>D</option><option>Eb</option><option>E</option><option>F</option><option>F#</option><option>Gb</option><option>G</option><option>G#</option><option>Ab</option><option>A</option><option>Bb</option><option>B</option></select> <select id="editorModeSelect" onchange="editorSetKey(document.getElementById('editorKeySelect').value,this.value)" style="display:inline-block;width:auto"><option value="major">長調</option><option value="minor">短調</option></select></p>
+    <textarea id="jsonInput"></textarea>
+    <div class="toolbar">
+      <button onclick="loadJson()">JSONを読み込む</button>
+      <button class="secondary" onclick="loadExample('ii-v-i')">例：完成II-V-I</button>
+      <button class="secondary" onclick="loadExample('active')">例：未確定あり</button>
+      <button class="secondary" onclick="loadExample('broken')">例：余分な?IC</button>
+      <button class="ghost" onclick="document.getElementById('fileInput').click()">JSONファイル選択</button>
+      <input id="fileInput" type="file" accept=".json,.txt,application/json" class="hidden" onchange="readFile(event)">
+    </div>
+    <p class="hint">Parserの「最終候補木JSON」または「全ステップJSON」を読み込めます。JHT風の <code>{label, children}</code> 形式にも簡易対応します。</p>
+  </div>
+
+  <div class="card">
+    <h2>2. 構文木ビュー</h2>
+    <div class="statusBar">
+      <span id="grammarBadge" class="badge">未検証</span>
+      <button class="secondary" onclick="validateAndRender()">構文を検証</button>
+      <button class="warn" onclick="safeRepairTree()">文法に沿って安全修正</button>
+      <button class="ghost" onclick="undo()">元に戻す</button>
+      <button class="ghost" onclick="redo()">やり直す</button>
+    </div>
+    <div class="legend">
+      <span class="legendLine">確定枝</span>
+      <span class="legendLine dashed">未確定枝・期待を含む枝</span>
+      <span class="legendChip"><b class="expect">?IC</b> = 未確定</span>
+      <span class="legendChip"><b class="token">G7</b> = コード</span>
+      <span class="legendChip"><b class="cat">VC</b> = カテゴリ</span>
+    </div>
+    <div id="treeVisual" class="treeVisual"></div>
+    <h3>テキスト表示</h3>
+    <div id="treePretty" class="treePretty"></div>
+    <div class="toolbar">
+      <button class="ok" onclick="downloadJson()">編集後JSONを保存</button>
+      <button class="ok" onclick="sendTreeBackToParser()">編集結果をParserに返す ↗</button>
+      <button class="ok" onclick="downloadTxt()">コード列を保存</button>
+      <button class="secondary" onclick="copyJson()">JSONをコピー</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>コード表記・構成音の確認（v7）</h2>
+    <p class="hint">Parserの12音クロックと同じ音程定義を使用。和音の構成音と正規化表記を確認できます。</p>
+    <input id="toneCheckChord" value="Bm7-5" oninput="editorUpdateTonePreview()" placeholder="例: Bm7(b5), Bø7, Bdim7" />
+    <div id="toneCheckResult" class="notice" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>3. 構文検証結果</h2>
+    <div id="validationSummary" class="notice">JSONを読み込むと、文法規則・コード辞書との整合性を確認します。</div>
+    <ul id="issueList" class="issueList"></ul>
+  </div>
+
+  <div class="card">
+    <h2>4. 出力</h2>
+    <div class="split">
+      <div><h3>JSON</h3><pre id="jsonOutput"></pre></div>
+      <div><h3>コード列</h3><pre id="leavesOutput"></pre></div>
+    </div>
+  </div>
+</section>
+
+<aside>
+  <div class="card">
+    <h2>選択中ノード</h2>
+    <div id="selectedInfo" class="notice">まだノードが選択されていません。</div>
+
+    <div id="candidateArea" class="candidateBox">
+      <b>この位置に入れられる候補</b>
+      <div id="requiredInfo" class="small"></div>
+      <div id="codeCandidates" class="candidateList"></div>
+      <div id="ruleCandidates" class="candidateList"></div>
+    </div>
+
+    <h3>コード候補で確定</h3><div class="sideRow"><input id="manualChord" placeholder="自由入力（例：Dm9, G13）"><button class="secondary" onclick="confirmCustomChord()">入力コードを確定</button></div>
+    <select id="candidateChord"></select>
+    <button onclick="confirmWithChord()">選択コードで確定</button>
+
+    <h3>ノード編集</h3>
+    <div class="sideRow"><label>カテゴリ</label><input id="editCat" placeholder="IC / VC / IIC など"></div>
+    <div class="sideRow"><label>コード</label><input id="editToken" placeholder="Cmaj7 など。内部ノードなら空"></div>
+    <div class="sideRow"><label>未確定</label><select id="editUndecided"><option value="false">false</option><option value="true">true</option></select></div>
+    <div class="toolbar">
+      <button onclick="applyEdit()">変更を反映</button>
+      <button class="secondary" onclick="addChild()">子ノード追加</button>
+      <button class="danger" onclick="deleteNode()">削除</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>分岐変換</h2>
+    <p class="small">選択ノードのカテゴリを保ったまま、そのカテゴリで許可される文法規則へ変換します。既存の同カテゴリの子は可能な限り保持し、不足箇所は未確定ノードで補います。</p>
+    <select id="branchRuleSelect"></select>
+    <button onclick="applyBranchRule()">選択した規則へ変換</button>
+    <div id="branchPreview" class="hint"></div>
+  </div>
+
+  <div class="card">
+    <h2>部分木テンプレート</h2>
+    <p class="small">親から要求されるカテゴリとテンプレートの根カテゴリが一致するときだけ置換します。v1のような無条件置換による文法衝突を防ぎます。</p>
+    <button onclick="replaceTemplate('ii-v-i')">Major II-V-I</button>
+    <button onclick="replaceTemplate('minor-ii-v-i')">Minor iiø–V–i</button>
+    <button onclick="replaceTemplate('v-i')">V-I</button>
+    <button onclick="replaceTemplate('tritone')">裏コードV-I</button>
+    <button onclick="replaceTemplate('ii-v')">II-V</button>
+    <button onclick="replaceTemplate('expect')">未確定に戻す</button>
+  </div>
+
+  <div class="card">
+    <h2>v2で整理した点</h2>
+    <div class="sourceBox">
+      <b>分岐変換：</b> 同じ根カテゴリを保つため、親の要求と衝突しません。<br>
+      <b>部分木置換：</b> 親のスロットが要求するカテゴリと一致する場合だけ実行します。<br>
+      <b>安全修正：</b> 規則ラベルに対して余分な未確定ノードだけを除去し、不足スロットは <code>?</code> で補います。確定済みコードは勝手に削除しません。<br>
+      <b>表示：</b> Parser v6と同じく、確定枝は実線、未確定を含む枝は赤い点線です。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>文法ルール・辞書</h2>
+    <table id="rulesTable"></table>
+    <h3>選択カテゴリのコード辞書</h3>
+    <table id="selectedLexTable"></table>
+  </div>
+</aside>
+</div>
+</main>
+
+<script>
+const RULES = [
+  {lhs:'S', rhs:['IC'], label:'開始', source:'Ogura Table 1'},
+  {lhs:'IC', rhs:['IC','IC'], label:'延長', source:'Ogura Table 1 / JHT strong prolongation'},
+  {lhs:'IC', rhs:['VC','IC'], label:'V→Iへの期待', source:'Ogura Table 1 / preparation'},
+  {lhs:'IC', rhs:['VGb','IC'], label:'裏コードV→I', source:'編曲用拡張ルール（Editor v2）'},
+  {lhs:'VC', rhs:['IIC','VC'], label:'II→Vへの期待', source:'Ogura Table 1 / preparation'},
+  {lhs:'VC', rhs:['VG','VC'], label:'副次的VからV', source:'Ogura Table 1'},
+  {lhs:'VC', rhs:['VGb'], label:'代理', source:'Ogura Table 2を簡略化'},
+  {lhs:'VD', rhs:['IID','VD'], label:'II→V（D key）', source:'Ogura Table 2'},
+  {lhs:'VG', rhs:['IIG','VG'], label:'II→V（G key）', source:'Ogura Table 2'},
+  {lhs:'VG', rhs:['VD','VG'], label:'V of V', source:'Ogura Table 2'},
+  {lhs:'VGb', rhs:['IIGb','VGb'], label:'II→V（Gb key）', source:'Ogura Table 2'},
+  {lhs:'IF', rhs:['IIF','VF'], label:'II→V（F key）', source:'Parser v6と同一'},
+  {lhs:'IF', rhs:['VF','IF'], label:'V→I（F key）', source:'Parser v6と同一'},
+  {lhs:'S', rhs:['IM'], label:'短調の開始', source:'本研究の短調拡張（試作）'},
+  {lhs:'IM', rhs:['IM','IM'], label:'短調トニックの延長', source:'本研究の短調拡張（試作）'},
+  {lhs:'IM', rhs:['VM','IM'], label:'短調V→iへの期待', source:'本研究の短調拡張（試作）'},
+  {lhs:'VM', rhs:['IIM','VM'], label:'短調iiø→Vへの期待', source:'本研究の短調拡張（試作）'},
+  {lhs:"IC",rhs:["IF", "IC"],label:"IV→I の接続（プラガル）",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"VC",rhs:["IF", "VC"],label:"IV→V の準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IC",rhs:["VImin", "IC"],label:"vi→I の弱延長／ターンアラウンド",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IC",rhs:["IIImin", "IC"],label:"iii→I の弱延長",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"VImin",rhs:["IIImin", "VImin"],label:"iii→vi への準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"VImin",rhs:["VIIID", "VImin"],label:"V/vi→vi への準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IC",rhs:["VC", "VImin"],label:"V→vi 偽終止",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IC",rhs:["VIIC", "IC"],label:"viiø→I への準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IC",rhs:["IVC", "IC"],label:"♭VII→I への準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IF",rhs:["IVC", "IF"],label:"♭VII7→IV への準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IC",rhs:["IIC", "IC"],label:"ii→I への接続（簡略化）",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IM",rhs:["IVm", "IM"],label:"iv→i の接続",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"VM",rhs:["IVm", "VM"],label:"iv→V の準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IM",rhs:["bVImaj", "IM"],label:"♭VI→i の接続",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IM",rhs:["bVII7", "IM"],label:"♭VII7→i の接続",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IM",rhs:["bIIImaj", "IM"],label:"♭III→i の接続",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IM",rhs:["VIIdim", "IM"],label:"vii°→i の準備",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"IM",rhs:["VM", "bVImaj"],label:"V→♭VI 偽終止",source:'チーム独自拡張 v11（検証前）'},
+  {lhs:"bIIImaj",rhs:["bVII7", "bIIImaj"],label:"♭VII→♭III への接続",source:'チーム独自拡張 v11（検証前）'},
+  {"lhs":"S","rhs":["VImin"],"label":"平行短調viを一時的トニックに","source":"チーム試作 v12：Cメジャー内の Bø–E7–Am に対応（要検証）"},
+  {"lhs":"VIIID","rhs":["VIIC","VIIID"],"label":"viiø→III7 (viへの短調iiø–V)","source":"チーム試作 v12：viへの副次的iiø–V（要検証）"},
+  {"lhs":"IC","rhs":["IC","VImin"],"label":"Iから平行短調viへ","source":"チーム試作 v12：一時転調・接続（要検証）"}
+];
+
+// Parserと同じ和声辞書定義から、編集候補を生成する。オンコードはカテゴリの判定にも利用。
+const LEXICON = {};
+const CAT_TO_TOKENS = {};
+function editorRebuildLexicon(){
+  for(const k of Object.keys(LEXICON))delete LEXICON[k];
+  for(const k of Object.keys(CAT_TO_TOKENS))delete CAT_TO_TOKENS[k];
+  for(const row of kBuildRoleDictionary(EDITOR_KEY,EDITOR_MODE)){
+    CAT_TO_TOKENS[row.cat]=row.tokens.slice();
+    // v12: 上側ルート・分母ベースを分けて扱うsus系オンコード候補。
+    if(row.cat==='VC' || row.cat==='VM'){
+      const degree=K_NOTE_PC[EDITOR_KEY.toUpperCase()];
+      const bassPc=(degree+7)%12;
+      const notes=kNamesForKey(EDITOR_KEY);
+      const bass=notes[bassPc];
+      CAT_TO_TOKENS[row.cat].push(notes[(bassPc+10)%12]+'/'+bass);
+      CAT_TO_TOKENS[row.cat].push(notes[(bassPc+7)%12]+'m7/'+bass);
+    }
+    for(const token of row.tokens){
+      const norm=normChord(token);
+      if(!LEXICON[norm])LEXICON[norm]=[];
+      if(!LEXICON[norm].includes(row.cat))LEXICON[norm].push(row.cat);
+    }
+  }
+}
+
+const examples = {
+  'ii-v-i': {cat:'IC', rule:ruleMeta(RULES[2]), children:[
+    {cat:'VC', rule:ruleMeta(RULES[4]), children:[{cat:'IIC',token:'Dmin7'},{cat:'VC',token:'G7'}]},
+    {cat:'IC',token:'Cmaj7'}
+  ]},
+  'active': {cat:'IC', rule:ruleMeta(RULES[2]), children:[
+    {cat:'VC', rule:ruleMeta(RULES[4]), children:[{cat:'IIC',token:'Dmin7'},{cat:'VC',token:'G7'}]},
+    {cat:'IC',undecided:true}
+  ]},
+  'minor-ii-v-i': {cat:'IM',rule:ruleMeta(RULES.find(r=>r.lhs==='IM'&&r.rhs.join(',')==='VM,IM')),children:[
+    {cat:'VM',rule:ruleMeta(RULES.find(r=>r.lhs==='VM'&&r.rhs.join(',')==='IIM,VM')),children:[{cat:'IIM',token:'Dm7b5'},{cat:'VM',token:'G7(b9)'}]},
+    {cat:'IM',token:'Cm7'}
+  ]},
+  'broken': {cat:'IC', rule:ruleMeta(RULES[2]), children:[
+    {cat:'VC', rule:ruleMeta(RULES[4]), children:[{cat:'IIC',token:'Dmin7'},{cat:'VC',token:'G7'},{cat:'IC',undecided:true}]},
+    {cat:'IC',token:'Cmaj7'}
+  ]}
+};
+
+let tree = null;
+let selectedPath = [];
+let validationIssues = [];
+let undoStack = [];
+let redoStack = [];
+
+function normChord(s){ return String(s||'').trim().replace(/♭/g,'B').replace(/♯/g,'#').replace(/Δ/g,'MAJ').replace(/−/g,'-').replace(/ø/g,'Ø').toUpperCase(); }
+/* 12調・長短調対応の拡張和声辞書（試作）。辞書の表記認識とCFGによる解析を分離。 */
+const K_NOTE_PC={C:0,'B#':0,DB:1,'C#':1,D:2,EB:3,'D#':3,E:4,FB:4,F:5,'E#':5,GB:6,'F#':6,G:7,AB:8,'G#':8,A:9,BB:10,'A#':10,B:11,CB:11};
+const K_NAMES_FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const K_NAMES_SHARP=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function kCanonicalizeChord(raw){return String(raw||'').trim().replace(/♭/g,'b').replace(/♯/g,'#').replace(/−/g,'-').replace(/Δ/g,'maj').replace(/ø/g,'ø').replace(/º/g,'°').replace(/／/g,'/');}
+function kNormalizeChordAlias(raw){
+ let s=kCanonicalizeChord(raw).replace(/♮/g,'');
+ const m=s.match(/^([A-Ga-g])((?:bb|##|b|#)?)(.*)$/);
+ if(!m)return s;
+ const root=m[1].toUpperCase()+(m[2]||'');
+ let tail=m[3]||'';
+ let bass='';
+ const slash=tail.match(/^(.*?)(\/[A-Ga-g](?:bb|##|b|#)?)$/);
+ if(slash){tail=slash[1];bass=slash[2];}
+ const q=tail.replace(/\s+/g,'');
+ // ø / ø7 / %7 and m7(-5) denote half-diminished seventh, not diminished seventh.
+ const half=/^(?:(?:m|min|-|mi)7(?:\(?b5\)?|\(?-5\)?)|ø7?|%7?)$/;
+ if(half.test(q))tail='m7b5';
+ else if(/^(?:m|min|-|mi)7\(?-5\)?$/i.test(q))tail='m7b5';
+ else if(/^(?:dim|°|o)7$/i.test(q))tail='dim7';
+ else if(/^(?:m|min|-)(?:\(?maj7\)?|M7)$/.test(q))tail='m(maj7)';
+ else if(/^M(7|9|13)$/.test(q))tail='maj'+q.slice(1);
+ else if(/^maj(7|9|13)$/i.test(q))tail='maj'+q.match(/(7|9|13)$/)[0];
+ else if(/^(?:min|m|-)(7|9|11|13)$/.test(q))tail='m'+q.match(/(7|9|11|13)$/)[0];
+ else if(/^(?:min|m|-)$/.test(q))tail='m';
+ else if(/^(?:aug|\+)$/.test(q))tail='aug';
+ else if(/^(?:dim|°|o)$/.test(q))tail='dim';
+ else if(/^7\((?:[b#](?:5|9|11|13)(?:,[b#](?:5|9|11|13))*)\)$/.test(q)){
+   const changes=q.slice(2,-1).split(',');
+   changes.sort((a,b)=>({'b9':0,'#9':1,'b5':2,'#5':3,'#11':4,'b13':5}[a]??9)-({'b9':0,'#9':1,'b5':2,'#5':3,'#11':4,'b13':5}[b]??9));
+   tail='7('+changes.join(',')+')';
+ }
+ else if(/^7\((?:[b#](?:5|9|11|13))\)$/.test(q))tail='7'+q.slice(2,-1);
+ return root+tail+bass;
+}
+function kAliasKey(raw){
+ const c=kParseChordSymbol(raw);
+ return c.recognized && c.rootPc!==undefined && c.family!=='unsupported'
+   ? `${c.rootPc}|${c.family}|${/maj7/i.test(c.suffix)?'maj7':/dim7/i.test(c.suffix)?'dim7':'other'}`:null;
+}
+function kParseChordSymbol(raw){
+  const s=kNormalizeChordAlias(raw);
+  if(/^(N\.?C\.?|NO\s*CHORD)$/i.test(s))return {recognized:true,root:null,family:'none',suffix:'',bass:'',reason:'休符・無和音'};
+  const a=s.match(/^([A-Ga-g])((?:bb|##|b|#)?)(.*)$/);
+  if(!a)return {recognized:false,reason:'根音の表記を読み取れません'};
+  const root=a[1].toUpperCase()+(a[2]||''),pc=K_NOTE_PC[root.toUpperCase()];
+  if(pc===undefined)return {recognized:false,reason:'根音が辞書にありません'};
+  let tail=a[3]||'',bass='';
+  const slash=tail.match(/^(.*)\/([A-Ga-g](?:bb|##|b|#)?)$/);
+  if(slash){tail=slash[1];bass=slash[2];}
+  const q=tail.trim(), compact=q.replace(/[\s(),]/g,'').replace(/♭/g,'b').replace(/♯/g,'#');
+  let family='unsupported';
+  if(/^(?:m(?:in)?7(?:b5|[-]5)|-7(?:b5|[-]5)|ø7?|%7?)/.test(compact))family='halfdim';
+  else if(/^(?:dim|°|o7|o)(?:7)?$/i.test(compact))family='dim';
+  else if(/^(?:aug|\+)(?:7|5)?$/i.test(compact))family='aug';
+  else if(/^(?:m(?:in)?(?:maj|M)7|-(?:maj|M)7)/.test(compact))family='min';
+  else if(/^(?:m(?:in)?|-)(?!aj)/.test(compact))family='min';
+  else if(/^(?:maj|M(?:7|9|11|13)|\^)/.test(compact))family='maj';
+  else if(/^(?:7|9|11|13)/.test(compact))family='dom';
+  else if(/^sus/i.test(compact))family='sus';
+  else if(compact==='' || /^(?:6|69|add|2|4)/i.test(compact))family='maj';
+  // 7#5, 7(b9,#5), 7alt は augmented triad ではなく altered dominant。
+  const bassPc=bass?K_NOTE_PC[bass.toUpperCase()]:null;
+  const bassMissing=bass && bassPc===undefined;
+  return {recognized:!bassMissing,root,rootPc:pc,family,suffix:q,bass,bassPc,
+    reason:bassMissing?'分母のベース音を認識できません':family==='unsupported'?'品質が未対応':''};
+}
+/* オンコードは上側のコード名(原義のroot)と分母の最低音(bass)を独立に保存する。
+   例: Dm7/G は上側D、ベースG。IIのコードとして即断せず、sus dominant候補を別途推定する。 */
+/* v13: Parser/Editorで同じ構成音算出規則を使用する。
+   特に m7-5 = m7(b5) = ø7 は [0,3,6,10]、dim7 は [0,3,6,9]。
+   7alt は構成音の指定が不足するため共通部分のみ返す。 */
+function kUpperChordIntervals(c){
+  if(!c || !c.recognized || c.rootPc===undefined || c.rootPc===null)return [];
+  const q=String(c.suffix||'').toLowerCase().replace(/\s+/g,'');
+  let p=[];
+  if(c.family==='halfdim')p=[0,3,6,10];
+  else if(c.family==='dim')p=/(?:7)/.test(q)?[0,3,6,9]:[0,3,6];
+  else if(c.family==='aug')p=/(?:7)/.test(q)?[0,4,8,10]:[0,4,8];
+  else if(c.family==='sus' || /(?:7|9)?sus(?:2|4)?/.test(q)){
+    p=/sus2/.test(q)?[0,2,7]:[0,5,7];
+    if(/(?:7|9|11|13)/.test(q))p.push(10);
+    if(/(?:9)/.test(q))p.push(2);
+  }
+  else if(c.family==='min'){
+    p=[0,3,7];
+    if(/(?:7|9|11|13|maj7)/.test(q))p.push(/maj7/.test(q)?11:10);
+    if(/(?:9|11|13|add9)/.test(q))p.push(2);
+    if(/(?:11)/.test(q))p.push(5);
+    if(/(?:13|m6|^m6$)/.test(q))p.push(9);
+  }
+  else if(c.family==='maj'){
+    p=[0,4,7];
+    if(/(?:maj7|maj9|maj11|maj13)/.test(q))p.push(11);
+    if(/(?:9|11|13|add9)/.test(q))p.push(2);
+    if(/(?:11)/.test(q))p.push(5);
+    if(/(?:13|^6$)/.test(q))p.push(9);
+  }
+  else if(c.family==='dom'){
+    p=[0,4,7,10];
+    if(/alt/.test(q))p=[0,4,10]; // 5th/altered tensions are unspecified
+    if(/(?:#5|b13)/.test(q))p=p.filter(x=>x!==7).concat(8);
+    if(/(?:b5)/.test(q))p=p.filter(x=>x!==7).concat(6);
+    if(/(?:b9)/.test(q))p.push(1);
+    if(/(?:#9)/.test(q))p.push(3);
+    if(/(?:9|11|13)/.test(q) && !/(?:b9|#9)/.test(q))p.push(2);
+    if(/(?:11)/.test(q))p.push(5);
+    if(/(?:13)/.test(q) && !/(?:b13)/.test(q))p.push(9);
+  }
+  return [...new Set(p.map(x=>(x%12+12)%12))];
+}
+/* 理論表記に合わせてハーフディミニッシュ／dim7の3度・5度・7度を綴る。 */
+function kSpelledDiminishedNotes(c){
+  if(!c || !['halfdim','dim'].includes(c.family))return null;
+  const L=['C','D','E','F','G','A','B'];
+  const naturals={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  const rootLetter=String(c.root||'')[0];
+  const start=L.indexOf(rootLetter);
+  if(start<0)return null;
+  const intervals=kUpperChordIntervals(c),map={};
+  for(const [i,step] of intervals.entries()){
+    const letter=L[(start+Math.min(i,3)*2)%7];
+    const pc=(c.rootPc+step)%12;
+    let delta=(pc-naturals[letter]+12)%12;
+    if(delta>6)delta-=12;
+    const acc=delta===0?'':delta===-1?'♭':delta===1?'♯':delta===-2?'𝄫':delta===2?'𝄪':'';
+    map[pc]=letter+acc;
+  }
+  return map;
+}
+
+function kHarmonicReading(parsed){
+  const c=typeof parsed==='string'?kParseChordSymbol(parsed):parsed;
+  if(!c || !c.recognized || c.rootPc===undefined)
+    return {rootPc:null,root:null,family:'unsupported',kind:'unrecognized',note:'解析できないコード'};
+  if(c.bassPc===null || c.bassPc===undefined)
+    return {rootPc:c.rootPc,root:c.root,family:c.family,kind:'basic',note:'通常のコード'};
+  const intervals=kUpperChordIntervals(c);
+  const bassInterval=(c.bassPc-c.rootPc+12)%12;
+  if(intervals.includes(bassInterval))
+    return {rootPc:c.rootPc,root:c.root,family:c.family,kind:'inversion',note:'転回形：機能ルートは上側のコードに保持'};
+  const upperFromBass=(c.rootPc-c.bassPc+12)%12;
+  // F/G = IV major over V bass, Dm7/G = ii minor over V bass.
+  const ivOverV=(c.family==='maj' && upperFromBass===10);
+  const iiOverV=(c.family==='min' && upperFromBass===7);
+  if(ivOverV||iiOverV){
+    const bassName=c.bass;
+    return {rootPc:c.bassPc,root:bassName,family:'dom',kind:'sus-dominant',
+      note:(ivOverV?'IV/V型':'ii/V型')+'：'+bassName+'9sus4系のドミナント候補（文脈依存）',
+      upperRoot:c.root,upperFamily:c.family};
+  }
+  return {rootPc:c.rootPc,root:c.root,family:c.family,kind:'unresolved-slash',
+    note:'オンコード：機能は不確定（ベース音だけでドミナントと断定しない）'};
+}
+function kFunctionalChord(raw){
+ const c=typeof raw==='string'?kParseChordSymbol(raw):raw;
+ const h=kHarmonicReading(c);
+ return {...c,functionRootPc:h.rootPc,functionRoot:h.root,functionFamily:h.family,slashType:h.kind,functionNote:h.note};
+}
+
+const K_ROLE_PROFILES={
+  major:[
+    {cat:"VImin",degree:9,family:"min",label:"vi 平行短調／トニック代理",suffixes:["m7", "min7", "-7", "m9", "m", "m6"]},
+    {cat:"IIImin",degree:4,family:"min",label:"iii 中音和音",suffixes:["m7", "min7", "-7", "m9", "m"]},
+    {cat:"bIIImaj",degree:3,family:"maj",label:"♭III 借用和音",suffixes:["maj7", "M7", "maj9", "6"]},
+    {cat:"bVImaj",degree:8,family:"maj",label:"♭VI 借用和音",suffixes:["maj7", "M7", "maj9"]},
+    {cat:'IC',degree:0,family:'maj',label:'I トニック',suffixes:['maj7','M7','6','', 'maj9','maj13']},
+    {cat:'IIC',degree:2,family:'min',label:'ii プレドミナント',suffixes:['m7','min7','-7','m9','m11']},
+    {cat:'VC',degree:7,family:'dom',label:'V ドミナント',suffixes:['7','9','13','7b9','7#9','7alt']},
+    {cat:'VG',degree:2,family:'dom',label:'V/V',suffixes:['7','9','13']},
+    {cat:'IID',degree:4,family:'min',label:'ii of V',suffixes:['m7','min7','m9']},
+    {cat:'VD',degree:9,family:'dom',label:'V/ii・V of V/V',suffixes:['7','9','13']},
+    {cat:'IIG',degree:9,family:'min',label:'ii to G',suffixes:['m7','min7','m9']},
+    {cat:'IIGb',degree:8,family:'min',label:'ii to Gb',suffixes:['m7','min7']},
+    {cat:'VGb',degree:1,family:'dom',label:'♭II7 代理ドミナント',suffixes:['7','9','13']},
+    {cat:'IF',degree:5,family:'maj',label:'IV',suffixes:['maj7','M7','6','']},
+    {cat:'IIF',degree:7,family:'min',label:'ii to IV',suffixes:['m7','min7','m9']},
+    {cat:'VF',degree:0,family:'dom',label:'V to IV',suffixes:['7','9','13']},
+    {cat:'IVC',degree:10,family:'dom',label:'♭VII7',suffixes:['7','9']},
+    {cat:'VIIC',degree:11,family:'halfdim',label:'viiø',suffixes:['m7b5','m7(b5)','ø7','ø','%7']},
+    {cat:'VIIID',degree:4,family:'dom',label:'III7',suffixes:['7','9']}
+  ],
+  minor:[
+    {cat:"IVm",degree:5,family:"min",label:"iv 短調サブドミナント",suffixes:["m", "m7", "m9", "min7", "-7"]},
+    {cat:"bVImaj",degree:8,family:"maj",label:"♭VI 長三和音",suffixes:["maj7", "M7", "maj9", "6", ""]},
+    {cat:"bVII7",degree:10,family:"dom",label:"♭VII7 ドミナント",suffixes:["7", "9", "13", "7b9"]},
+    {cat:"bIIImaj",degree:3,family:"maj",label:"♭III 長三和音",suffixes:["maj7", "M7", "maj9", "6", ""]},
+    {cat:"VIIdim",degree:11,family:"dim",label:"vii°7 導音減七",suffixes:["dim7", "°7", "o7"]},
+    {cat:'IM',degree:0,family:'min',label:'i 短調トニック',suffixes:['m','m7','min7','m9','m6','m(maj7)']},
+    {cat:'IIM',degree:2,family:'halfdim',label:'iiø7 ハーフディミニッシュ',suffixes:['m7b5','m7(b5)','min7b5','ø7','ø','%7']},
+    {cat:'VM',degree:7,family:'dom',label:'V7 短調ドミナント',suffixes:['7','7b9','7#5','7(b9,#5)','7(#5,b9)','7alt','7#9','7b13','9','13']}
+  ]
+};
+function kNamesForKey(key){return (String(key).includes('#')||['D','E','G','A','B'].includes(String(key)))?K_NAMES_SHARP:K_NAMES_FLAT;}
+function kNoteAtDegree(key,degree){return kNamesForKey(key)[(K_NOTE_PC[String(key).toUpperCase()]+degree)%12];}
+function kBuildRoleDictionary(key='C',mode='major'){
+  return (K_ROLE_PROFILES[mode]||K_ROLE_PROFILES.major).map(x=>({
+    ...x,root:kNoteAtDegree(key,x.degree),tokens:x.suffixes.map(s=>kNoteAtDegree(key,x.degree)+s)
+  }));
+}
+function kRoleCategories(raw,key='C',mode='major'){
+  const c=kParseChordSymbol(raw);if(!c.recognized||c.family==='none'||c.family==='unsupported')return [];
+  const keyPc=K_NOTE_PC[String(key).toUpperCase()];if(keyPc===undefined)return [];
+  const h=kHarmonicReading(c);
+  // 非構成音の分母は常にルートと見なさない。構成音内ベースなら通常の転回形。
+  const degree=(h.rootPc-keyPc+12)%12;
+  const match=(K_ROLE_PROFILES[mode]||K_ROLE_PROFILES.major)
+   .filter(x=>x.degree===degree && x.family===h.family).map(x=>x.cat);
+  // Vのセブンスを省略した三和音も、Vの可能性として限定的に追加。
+  // 例：C major の E→Am (V/vi)、A minor の E→Am (V→i)。
+  if(c.family==='maj' && !c.bass && /^(?:|6)$/.test(c.suffix||'')){
+    const allowed=mode==='minor'?['VM']:['VC','VIIID'];
+    for(const x of K_ROLE_PROFILES[mode]||K_ROLE_PROFILES.major){
+      if(allowed.includes(x.cat) && x.degree===degree && !match.includes(x.cat))match.push(x.cat);
+    }
+  }
+  return match;
+}
+function kTransposeChord(raw,key='C'){
+  const c=kParseChordSymbol(raw);if(!c.recognized||c.rootPc===undefined)return raw;
+  const offset=K_NOTE_PC[String(key).toUpperCase()]||0,names=kNamesForKey(key);
+  const bassMatch=c.bass.match(/^([A-Ga-g])((?:bb|##|b|#)?)(.*)$/);
+  let bass='';if(bassMatch){const pc=K_NOTE_PC[(bassMatch[1].toUpperCase()+(bassMatch[2]||'')).toUpperCase()];bass='/'+(pc===undefined?c.bass:names[(pc+offset)%12]+bassMatch[3]);}
+  return names[(c.rootPc+offset)%12]+c.suffix+bass;
+}
+function kStatusChord(raw,key='C',mode='major'){
+  const c=kParseChordSymbol(raw),cats=kRoleCategories(raw,key,mode);
+  return {symbol:raw,recognized:c.recognized,family:c.family||'unknown',cats,reason:!c.recognized?c.reason:cats.length?'和声文法の役割に対応':c.family==='unsupported'?'未対応の品質':'認識可能だが選択調のCFGに役割がない'};
+}
+
+let EDITOR_KEY='C';
+let EDITOR_MODE='major';
+function editorChordCategories(token){return kRoleCategories(token,EDITOR_KEY,EDITOR_MODE);}
+function editorTransposeTree(t){const o=clone(t);(function walk(n){if(n.token)n.token=kTransposeChord(n.token,EDITOR_KEY);if(n.children)n.children.forEach(walk);})(o);return o;}
+function editorSetKey(key,mode=EDITOR_MODE){EDITOR_KEY=key||'C';EDITOR_MODE=mode||'major';document.getElementById('editorKeyLabel').textContent=EDITOR_KEY+' '+(EDITOR_MODE==='minor'?'Minor':'Major');document.getElementById('editorKeySelect').value=EDITOR_KEY;document.getElementById('editorModeSelect').value=EDITOR_MODE;editorRebuildLexicon();if(tree)render();}
+
+function clone(x){ return JSON.parse(JSON.stringify(x)); }
+function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function ruleMeta(r){ return {text:`${r.lhs} → ${r.rhs.join(' ')}`,label:r.label,source:r.source}; }
+function ruleDisplay(rule){ if(!rule) return ''; if(typeof rule==='string') return rule; return rule.label || rule.text || ''; }
+function ruleText(rule){ if(!rule) return ''; if(typeof rule==='string') return rule; return rule.text || ''; }
+function pathKey(path){ return path.join('.'); }
+function pathFromKey(key){ return key===''?[]:key.split('.').map(Number); }
+function pathLabel(path){ return path.length ? 'root > '+path.map(i=>i+1).join(' > ') : 'root'; }
+function isUndecided(n){ return !!(n&&n.undecided); }
+function termHasUndecided(n){ if(!n) return false; if(isUndecided(n)) return true; return !!(n.children&&n.children.some(termHasUndecided)); }
+
+function findRuleByMeta(node){
+  if(!node) return null;
+  const rt=ruleText(node.rule), rl=ruleDisplay(node.rule);
+  let r=RULES.find(x=>rt===`${x.lhs} → ${x.rhs.join(' ')}`);
+  if(!r&&rl) r=RULES.find(x=>x.lhs===node.cat&&x.label===rl);
+  return r||null;
+}
+function findExactRule(node){
+  if(!node||!Array.isArray(node.children)) return null;
+  const cats=node.children.map(ch=>ch.cat);
+  return RULES.find(r=>r.lhs===node.cat&&r.rhs.length===cats.length&&r.rhs.every((c,i)=>c===cats[i]))||null;
+}
+function effectiveRule(node){ return findRuleByMeta(node)||findExactRule(node); }
+
+function normalizeLoaded(obj){
+  if(Array.isArray(obj)) return obj[0]||null;
+  if(obj&&obj.tree) return obj.tree;
+  if(obj&&obj.finalTree) return obj.finalTree;
+  if(obj&&obj.global&&Array.isArray(obj.global)) return obj.global[0]||null;
+  if(obj&&obj.steps&&Array.isArray(obj.steps)&&obj.steps.length){ const last=obj.steps[obj.steps.length-1]; if(last.global&&last.global.length) return last.global[0]; }
+  return obj;
+}
+function convertTree(t){
+  if(!t||typeof t!=='object') return null;
+  const out={};
+  let raw=t.cat||t.label||t.name||'NODE';
+  if(String(raw).startsWith('?')){ out.cat=String(raw).slice(1); out.undecided=true; }
+  else if(!t.cat&&t.label&&(!t.children||!t.children.length)&&editorChordCategories(t.label)){ out.cat=editorChordCategories(t.label)[0]; out.token=t.label; }
+  else out.cat=raw;
+  if(t.token) out.token=t.token;
+  if(t.undecided) out.undecided=true;
+  if(t.rule) out.rule=clone(t.rule);
+  if(Array.isArray(t.children)&&t.children.length) out.children=t.children.map(convertTree).filter(Boolean);
+  return out;
+}
+function loadExample(name){ if(name==='minor-ii-v-i')editorSetKey(EDITOR_KEY,'minor'); tree=editorTransposeTree(examples[name]); selectedPath=[]; resetHistory(); document.getElementById('jsonInput').value=JSON.stringify(tree,null,2); render(); }
+function loadJson(){
+  try{ const obj=JSON.parse(document.getElementById('jsonInput').value); const t=convertTree(normalizeLoaded(obj)); if(!t||!t.cat) throw new Error('構文木オブジェクトが見つかりません'); tree=t; selectedPath=[]; resetHistory(); render(); }
+  catch(e){ alert('JSONを読み込めませんでした: '+e.message); }
+}
+function readFile(ev){ const file=ev.target.files[0]; if(!file)return; const rd=new FileReader(); rd.onload=()=>{document.getElementById('jsonInput').value=rd.result;loadJson();}; rd.readAsText(file); }
+
+function getNode(path=selectedPath){ let n=tree; for(const i of path){ if(!n||!n.children||!n.children[i]) return null; n=n.children[i]; } return n; }
+function getParent(path=selectedPath){ return path.length?getNode(path.slice(0,-1)):null; }
+function saveState(){ if(!tree)return; undoStack.push(JSON.stringify(tree)); if(undoStack.length>50)undoStack.shift(); redoStack=[]; }
+function resetHistory(){ undoStack=[]; redoStack=[]; }
+function undo(){ if(!undoStack.length)return; redoStack.push(JSON.stringify(tree)); tree=JSON.parse(undoStack.pop()); if(!getNode(selectedPath))selectedPath=[]; render(); }
+function redo(){ if(!redoStack.length)return; undoStack.push(JSON.stringify(tree)); tree=JSON.parse(redoStack.pop()); if(!getNode(selectedPath))selectedPath=[]; render(); }
+
+function requiredSlotInfo(path=selectedPath){
+  const node=getNode(path);
+  if(!path.length) return {valid:true,cat:node?.cat||null,root:true,reason:'ルートノード'};
+  const p=getParent(path), index=path[path.length-1], r=effectiveRule(p);
+  if(!r) return {valid:null,cat:node?.cat||null,root:false,reason:'親ノードの分岐規則が確定していないため、要求カテゴリを判定できません。'};
+  if(index>=r.rhs.length) return {valid:false,cat:null,root:false,reason:`親の規則 ${r.lhs} → ${r.rhs.join(' ')} には第${index+1}スロットがありません。このノードには何も入れず、削除する必要があります。`};
+  return {valid:true,cat:r.rhs[index],root:false,reason:`親の規則 ${r.lhs} → ${r.rhs.join(' ')} の第${index+1}スロット`};
+}
+function requiredCategory(path=selectedPath){ return requiredSlotInfo(path).cat; }
+function getIssuesAtOrBelow(path){ const key=pathKey(path); return validationIssues.filter(i=>i.pathKey===key||i.pathKey.startsWith(key+'.')); }
+function hasIssueAt(path){ const key=pathKey(path); return validationIssues.some(i=>i.pathKey===key&&i.severity==='error'); }
+
+function validateTree(){
+  const issues=[];
+  function add(path,severity,message){ issues.push({path:path.slice(),pathKey:pathKey(path),severity,message}); }
+  function walk(n,path){
+    if(!n||typeof n!=='object'){ add(path,'error','ノードが不正です。'); return; }
+    if(!n.cat) add(path,'error','カテゴリがありません。');
+    if(n.undecided){
+      if(n.token) add(path,'error','未確定ノードにコードが入っています。');
+      if(n.children&&n.children.length) add(path,'error','未確定ノードに子ノードがあります。');
+      return;
+    }
+    if(n.token){
+      if(n.children&&n.children.length) add(path,'error','コード葉に子ノードがあります。');
+      const cats=editorChordCategories(n.token);
+      if(!cats) add(path,'warn',`コード ${n.token} は辞書に未登録です。`);
+      else if(!cats.includes(n.cat)) add(path,'error',`${n.token} は辞書上 ${n.cat} ではありません（候補: ${cats.join(', ')}）。`);
+      return;
+    }
+    if(n.children&&n.children.length){
+      const exact=findExactRule(n); const explicit=findRuleByMeta(n);
+      if(explicit){
+        const actual=n.children.map(c=>c.cat);
+        if(explicit.rhs.length!==actual.length||!explicit.rhs.every((c,i)=>c===actual[i])) add(path,'error',`規則 ${explicit.lhs} → ${explicit.rhs.join(' ')} と子ノード [${actual.join(', ')}] が一致しません。`);
+      }else if(!exact){
+        const allowed=RULES.filter(r=>r.lhs===n.cat).map(r=>`${r.lhs}→${r.rhs.join(' ')}`).join(' / ');
+        add(path,'error',`子ノードの並び [${n.children.map(c=>c.cat).join(', ')}] に一致する規則がありません。${allowed?` 許可: ${allowed}`:' このカテゴリの分岐規則は未登録です。'}`);
+      }else if(!n.rule){ add(path,'warn',`分岐は ${exact.lhs} → ${exact.rhs.join(' ')} に一致しますが、規則情報が付いていません。`); }
+      n.children.forEach((c,i)=>walk(c,path.concat(i)));
+      return;
+    }
+    add(path,'warn','コード・子ノード・未確定フラグのいずれもない空ノードです。');
+  }
+  if(tree) walk(tree,[]);
+  validationIssues=issues;
+  return issues;
+}
+
+function visualLabel(n,path){
+  const selected=pathKey(path)===pathKey(selectedPath)?' selected':'';
+  const invalid=hasIssueAt(path)?' invalidNode':'';
+  let cls='catNode',text=escapeHtml(n.cat||'NODE');
+  if(n.undecided){cls='expectNode';text='?'+escapeHtml(n.cat||'NODE');}
+  else if(n.token){cls='tokenNode';text=`${escapeHtml(n.cat||'NODE')}: ${escapeHtml(n.token)}`;}
+  const rule=ruleDisplay(n.rule);
+  return `<button class="vNode ${cls}${selected}${invalid}" data-path="${pathKey(path)}">${text}</button>${rule?`<span class="vRule">[${escapeHtml(rule)}]</span>`:''}`;
+}
+function renderVisual(n,path=[]){
+  let html=`<div class="vItem">${visualLabel(n,path)}</div>`;
+  const children=n.children||[];
+  if(children.length){ html+='<div class="vChildren">'; children.forEach((ch,i)=>{const cls=['vChild'];if(i===children.length-1)cls.push('last');if(termHasUndecided(ch))cls.push('unconfirmed');html+=`<div class="${cls.join(' ')}">${renderVisual(ch,path.concat(i))}</div>`;}); html+='</div>'; }
+  return html;
+}
+function prettyLabel(n){ if(n.undecided)return `?${n.cat}`; if(n.token)return `${n.cat}: ${n.token}`; return `${n.cat}${ruleDisplay(n.rule)?` [${ruleDisplay(n.rule)}]`:''}`; }
+function prettyTree(n){ const lines=[prettyLabel(n)]; function rec(x,prefix){const cs=x.children||[];cs.forEach((c,i)=>{const last=i===cs.length-1;lines.push(prefix+(last?'└── ':'├── ')+prettyLabel(c));if(c.children&&c.children.length)rec(c,prefix+(last?'    ':'│   '));});}rec(n,'');return lines.join('\n'); }
+function colorizeTreeText(s){
+  return escapeHtml(s).replace(/(├──|└──|│   |    )/g,'<span class="branch">$1</span>')
+    .replace(/\?([A-Za-z0-9♭]+)/g,'<span class="expect">?$1</span>')
+    .replace(/\[(.*?)\]/g,'<span class="ruleText">[$1]</span>')
+    .replace(/: ([^\n]+)/g,': <span class="token">$1</span>')
+    .replace(/\b(S|IC|VC|IIC|VG|VD|IID|IIG|VGb|IIGb|IF|IIF|VF|IVC|VIIC|VIIID)\b/g,'<span class="cat">$1</span>');
+}
+
+function render(){
+  if(!tree){ document.getElementById('treeVisual').innerHTML='<div class="hint">JSONを読み込むか例を選んでください。</div>'; return; }
+  validateTree();
+  document.getElementById('treeVisual').innerHTML=renderVisual(tree);
+  document.getElementById('treePretty').innerHTML=colorizeTreeText(prettyTree(tree));
+  document.getElementById('jsonOutput').textContent=JSON.stringify(tree,null,2);
+  document.getElementById('leavesOutput').textContent=collectLeaves(tree).join(' ');
+  updateValidationPanel(); updateSelectedPanel();
+}
+function validateAndRender(){ render(); }
+document.getElementById('treeVisual').addEventListener('click',e=>{const b=e.target.closest('[data-path]');if(!b)return;selectedPath=pathFromKey(b.dataset.path);render();});
+
+function updateValidationPanel(){
+  const errors=validationIssues.filter(i=>i.severity==='error').length, warns=validationIssues.filter(i=>i.severity==='warn').length;
+  const badge=document.getElementById('grammarBadge'), summary=document.getElementById('validationSummary'), list=document.getElementById('issueList');
+  if(errors===0&&warns===0){badge.className='badge ok';badge.textContent='文法整合：OK';summary.className='notice';summary.textContent='文法規則とコード辞書に対する不整合は見つかりませんでした。';}
+  else if(errors===0){badge.className='badge warn';badge.textContent=`警告 ${warns}件`;summary.className='notice warningBox';summary.textContent='致命的な文法衝突はありませんが、確認した方がよい項目があります。';}
+  else{badge.className='badge error';badge.textContent=`エラー ${errors}件`;summary.className='notice errorBox';summary.textContent='文法規則と一致しない分岐があります。対象ノードを選ぶか「安全修正」を試してください。';}
+  list.innerHTML=validationIssues.length?validationIssues.map(i=>`<li class="${i.severity}"><button class="ghost" style="padding:3px 7px;margin:0 5px 0 0" onclick="selectPathFromIssue('${i.pathKey}')">${escapeHtml(pathLabel(i.path))}</button>${escapeHtml(i.message)}</li>`).join(''):'<li>問題はありません。</li>';
+}
+function selectPathFromIssue(key){selectedPath=pathFromKey(key);render();}
+
+function updateSelectedPanel(){
+  const n=getNode(); const info=document.getElementById('selectedInfo');
+  if(!n){info.textContent='まだノードが選択されていません。';return;}
+  const slotInfo=requiredSlotInfo(); const req=slotInfo.cat; const parent=getParent(); const slot=selectedPath.length?selectedPath[selectedPath.length-1]+1:null;
+  if(slotInfo.valid===false){
+    info.className='notice errorBox';
+    info.innerHTML=`選択: <b>${escapeHtml(pathLabel(selectedPath))}</b><br>現在: <b>${escapeHtml(prettyLabel(n))}</b><br><b>規則外の余分なノードです。</b><br>${escapeHtml(slotInfo.reason)}`;
+  }else{
+    info.className='notice';
+    info.innerHTML=`選択: <b>${escapeHtml(pathLabel(selectedPath))}</b><br>現在: <b>${escapeHtml(prettyLabel(n))}</b><br>${parent?`親の第${slot}スロットが要求: <b>${escapeHtml(req||'判定不能')}</b>`:'ルートノード'}<br><span class="small">${escapeHtml(slotInfo.reason)}</span>`;
+  }
+  document.getElementById('editCat').value=n.cat||''; document.getElementById('editToken').value=n.token||''; document.getElementById('editUndecided').value=n.undecided?'true':'false';
+  updateCandidates(slotInfo.valid===false?null:(req||n.cat),slotInfo); updateBranchRules(slotInfo.valid===false?null:n.cat); updateSelectedLexTable(slotInfo.valid===false?null:(req||n.cat));
+}
+function updateCandidates(cat,slotInfo=requiredSlotInfo()){
+  if(slotInfo.valid===false){
+    document.getElementById('requiredInfo').innerHTML=`<b class="expect">この位置には何も入りません。</b><br>${escapeHtml(slotInfo.reason)}`;
+    document.getElementById('codeCandidates').innerHTML='<span class="small">候補なし（ノードを削除してください）</span>';
+    document.getElementById('ruleCandidates').innerHTML='<span class="small">分岐候補なし</span>';
+    document.getElementById('candidateChord').innerHTML='<option value="">規則外の位置</option>';
+    return;
+  }
+  const tokens=CAT_TO_TOKENS[cat]||[]; const rules=RULES.filter(r=>r.lhs===cat);
+  document.getElementById('requiredInfo').innerHTML=`要求カテゴリ: <b>${escapeHtml(cat||'不明')}</b><br>コード葉として確定するか、同じカテゴリを根とする分岐規則を適用できます。`;
+  document.getElementById('codeCandidates').innerHTML=tokens.length?tokens.map(t=>`<span class="candidate">${escapeHtml(t)}</span>`).join(''):'<span class="small">コード辞書に候補がありません。</span>';
+  document.getElementById('ruleCandidates').innerHTML=rules.length?rules.map(r=>`<span class="candidate">${escapeHtml(r.lhs+' → '+r.rhs.join(' '))}</span>`).join(''):'<span class="small">分岐規則はありません。</span>';
+  const sel=document.getElementById('candidateChord'); sel.innerHTML=tokens.length?tokens.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join(''):'<option value="">候補なし</option>';
+}
+function updateBranchRules(cat){
+  const rs=cat?RULES.filter(r=>r.lhs===cat):[], sel=document.getElementById('branchRuleSelect');
+  sel.innerHTML=rs.length?rs.map((r)=>`<option value="${RULES.indexOf(r)}">${escapeHtml(r.lhs+' → '+r.rhs.join(' ')+' ['+r.label+']')}</option>`).join(''):'<option value="">このカテゴリの規則なし</option>';
+  document.getElementById('branchPreview').textContent=rs.length?'変換後、不足する子ノードは ?カテゴリ として作成されます。':'選択ノードは文法規則で分岐できません。';
+}
+function updateSelectedLexTable(cat){
+  const ts=cat?(CAT_TO_TOKENS[cat]||[]):[]; document.getElementById('selectedLexTable').innerHTML='<tr><th>カテゴリ</th><th>入力可能なコード表記</th></tr>'+`<tr><td>${escapeHtml(cat||'-')}</td><td>${ts.length?ts.map(escapeHtml).join(', '):'未登録'}</td></tr>`;
+}
+
+function applyEdit(){
+  const n=getNode();if(!n)return alert('ノードを選択してください');saveState();
+  n.cat=document.getElementById('editCat').value.trim()||'NODE'; const tok=document.getElementById('editToken').value.trim(); const undec=document.getElementById('editUndecided').value==='true';
+  n.undecided=undec;
+  if(undec){delete n.token;delete n.children;delete n.rule;}
+  else{if(tok){n.token=tok;delete n.children;delete n.rule;}else delete n.token;}
+  render();
+}
+function confirmWithChord(){
+  const n=getNode(); const token=document.getElementById('candidateChord').value;if(!n||!token)return alert('コード候補がありません');
+  const slotInfo=requiredSlotInfo(); if(slotInfo.valid===false)return alert(slotInfo.reason); const req=slotInfo.cat; const cats=editorChordCategories(token); if(req&&!cats.includes(req))return alert(`${token} は要求カテゴリ ${req} に対応していません。`);
+  if(n.children&&n.children.length&&!confirm('選択ノードの分岐をコード葉に置き換えます。よいですか？'))return;
+  saveState(); n.cat=req||cats[0]||n.cat;n.token=token;delete n.children;delete n.rule;delete n.undecided;render();
+}
+function addChild(){
+  const n=getNode();if(!n)return alert('ノードを選択してください');saveState();if(n.undecided)delete n.undecided;if(n.token)delete n.token;if(!n.children)n.children=[];n.children.push({cat:EDITOR_MODE==='minor'?'IM':'IC',undecided:true});selectedPath=selectedPath.concat(n.children.length-1);render();
+}
+function deleteNode(){
+  if(!tree)return;if(!selectedPath.length){if(confirm('ルートを削除しますか？')){saveState();tree=null;selectedPath=[];render();}return;}
+  saveState();const p=getParent(),idx=selectedPath[selectedPath.length-1];p.children.splice(idx,1);if(!p.children.length)delete p.children;selectedPath=selectedPath.slice(0,-1);render();
+}
+
+function convertNodeToRule(node,rule,allowDropConfirmed=false){
+  const old=Array.isArray(node.children)?node.children:[]; const used=new Set(); const next=[];
+  for(let i=0;i<rule.rhs.length;i++){
+    const cat=rule.rhs[i]; let idx=-1;
+    if(old[i]&&old[i].cat===cat&&!used.has(i)) idx=i;
+    if(idx<0) idx=old.findIndex((c,j)=>!used.has(j)&&c.cat===cat);
+    if(idx>=0){used.add(idx);next.push(old[idx]);} else next.push({cat,undecided:true});
+  }
+  const dropped=old.filter((_,i)=>!used.has(i)); const confirmedDropped=dropped.filter(x=>!x.undecided);
+  if(confirmedDropped.length&&!allowDropConfirmed) return {ok:false,confirmedDropped,dropped};
+  node.cat=rule.lhs;node.children=next;node.rule=ruleMeta(rule);delete node.token;delete node.undecided;return {ok:true,dropped};
+}
+function applyBranchRule(){
+  const n=getNode();const raw=document.getElementById('branchRuleSelect').value;if(raw==='')return alert('適用できる規則がありません。');const idx=Number(raw);const r=RULES[idx];if(!n||!r)return alert('適用できる規則がありません。');
+  const slotInfo=requiredSlotInfo();if(slotInfo.valid===false)return alert(slotInfo.reason);const req=slotInfo.cat;if(req&&r.lhs!==req)return alert(`この位置は ${req} を要求しています。${r.lhs} を根とする分岐には変換できません。`);
+  const preview=clone(n);let test=convertNodeToRule(preview,r,false);
+  if(!test.ok){if(!confirm(`変換すると確定済みの子ノード ${test.confirmedDropped.map(prettyLabel).join(', ')} が外れます。削除して変換しますか？`))return;}
+  saveState();convertNodeToRule(n,r,true);render();
+}
+
+const TEMPLATES={
+  'ii-v-i':()=>clone(examples['ii-v-i']),
+  'minor-ii-v-i':()=>clone(examples['minor-ii-v-i']),
+  'v-i':()=>({cat:'IC',rule:ruleMeta(RULES[2]),children:[{cat:'VC',token:'G7'},{cat:'IC',token:'Cmaj7'}]}),
+  'tritone':()=>({cat:'IC',rule:ruleMeta(RULES[3]),children:[{cat:'VGb',token:'Db7'},{cat:'IC',token:'Cmaj7'}]}),
+  'ii-v':()=>({cat:'VC',rule:ruleMeta(RULES[4]),children:[{cat:'IIC',token:'Dmin7'},{cat:'VC',token:'G7'}]}),
+  'expect':()=>({cat:requiredCategory()||getNode()?.cat||'IC',undecided:true})
+};
+function replaceTemplate(type){
+  const n=getNode();if(!n)return alert('ノードを選択してください');const slotInfo=requiredSlotInfo();if(slotInfo.valid===false)return alert(slotInfo.reason);const repl=editorTransposeTree(TEMPLATES[type]());const req=slotInfo.cat;
+  if(req&&repl.cat!==req)return alert(`この位置は ${req} を要求していますが、選んだテンプレートの根は ${repl.cat} です。分岐変換との衝突を避けるため置換しません。`);
+  if((n.token||n.children?.length)&&!confirm(`選択中の「${prettyLabel(n)}」をテンプレートに置換しますか？`))return;
+  saveState();if(!selectedPath.length)tree=repl;else{const p=getParent();p.children[selectedPath[selectedPath.length-1]]=repl;}render();
+}
+
+function safeRepairTree(){
+  if(!tree)return;saveState();let changed=0,skipped=0;
+  function rec(n){
+    const explicit=findRuleByMeta(n);
+    if(explicit&&n.children){
+      const old=clone(n.children); const result=convertNodeToRule(n,explicit,false);
+      if(result.ok){ if(JSON.stringify(old)!==JSON.stringify(n.children))changed++; }
+      else{ n.children=old; skipped++; }
+    }else if(n.children){ const exact=findExactRule(n);if(exact&&!n.rule){n.rule=ruleMeta(exact);changed++;} }
+    if(n.children)n.children.forEach(rec);
+  }
+  rec(tree);render();
+  if(skipped)alert(`安全修正: ${changed}か所を修正しました。確定済みコードを削除する必要がある ${skipped}か所は変更していません。`);
+  else alert(`安全修正: ${changed}か所を修正しました。`);
+}
+
+function collectLeaves(n,out=[]){if(!n)return out;if(n.token)out.push(n.token);if(n.children)n.children.forEach(c=>collectLeaves(c,out));return out;}
+function download(filename,text,type='text/plain'){const blob=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);}
+function downloadJson(){if(!tree)return alert('構文木がありません');download('edited_tree_v2.json',JSON.stringify(tree,null,2),'application/json');}
+function downloadTxt(){if(!tree)return alert('構文木がありません');download('edited_chords_v2.txt',collectLeaves(tree).join(' '));}
+async function copyJson(){if(!tree)return;try{await navigator.clipboard.writeText(JSON.stringify(tree,null,2));alert('JSONをコピーしました。');}catch(e){alert('コピーできませんでした。');}}
+function renderRulesTable(){document.getElementById('rulesTable').innerHTML='<tr><th>規則</th><th>意味</th></tr>'+RULES.map(r=>`<tr><td>${escapeHtml(r.lhs+' → '+r.rhs.join(' '))}</td><td>${escapeHtml(r.label)}</td></tr>`).join('');}
+
+function confirmCustomChord(){
+  const token=document.getElementById('manualChord').value.trim();if(!token)return alert('コードを入力してください');
+  const select=document.getElementById('candidateChord');
+  select.add(new Option(token,token));select.value=token;confirmWithChord();
+}
+function sendTreeBackToParser(){
+  if(!tree)return alert('構文木がありません');
+  const issues=validateTree();const errors=issues.filter(i=>i.severity==='error');
+  if(errors.length){alert('構文エラーが '+errors.length+' 件あります。修正してから返送してください。');return;}
+  if(window.parent===window){alert('単体版です。JSONを保存し、Parserで読み込んでください。');return;}
+  window.parent.postMessage({type:'chart-editor:export',tree:clone(tree),key:EDITOR_KEY,mode:EDITOR_MODE,issues},'*');
+}
+window.addEventListener('message',event=>{
+  if(event.source!==window.parent)return;
+  const msg=event.data;if(!msg||msg.type!=='chart-editor:import')return;
+  editorSetKey(msg.key||'C',msg.mode||'major');
+  document.getElementById('jsonInput').value=JSON.stringify(msg.tree,null,2);
+  loadJson();
+  window.parent.postMessage({type:'chart-editor:imported',key:EDITOR_KEY},'*');
+});
+
+
+function editorUpdateTonePreview(){
+  const elem=document.getElementById('toneCheckResult');
+  if(!elem)return;
+  const raw=document.getElementById('toneCheckChord').value;
+  const c=kParseChordSymbol(raw);
+  if(!c.recognized || c.family==='unsupported' || c.family==='none'){
+    elem.textContent='コード表記を認識できません（未対応の品質の場合は推測して構成音を表示しません）';return;
+  }
+  const ints=kUpperChordIntervals(c);
+  const pitchClass=[...new Set([...ints.map(i=>(c.rootPc+i)%12),...(c.bassPc==null?[]:[c.bassPc])])];
+  const spelled=kSpelledDiminishedNotes(c);
+  const names=pitchClass.map(pc=>spelled?.[pc]||K_NAMES_SHARP[pc]);
+  const familyNames={halfdim:'ハーフディミニッシュ（減三和音＋短7度）',dim:'ディミニッシュ',min:'マイナー',maj:'メジャー',dom:'ドミナント',aug:'オーギュメント',sus:'サスペンデッド'};
+  elem.innerHTML=`<b>統一表記：${escapeHtml(kNormalizeChordAlias(raw))}</b><br>${escapeHtml(familyNames[c.family]||c.family)}<br>`+
+    `構成音：<b>${escapeHtml(names.join('・'))}</b> ／ 半音位置：${escapeHtml(pitchClass.join(', '))}`;
+}
+
+editorRebuildLexicon();
+renderRulesTable();
+loadExample('ii-v-i');
+editorUpdateTonePreview();
+if(window.parent!==window)window.parent.postMessage({type:'chart-editor:ready'},'*');
+</script>
+</body>
+</html>

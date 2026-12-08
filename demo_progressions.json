@@ -1,0 +1,56 @@
+{
+  "schema": "research-demo-1",
+  "provenance": "研究チームによる構成上の人工例。実曲コーパスではない",
+  "progressions": [
+    {
+      "key": "C",
+      "mode": "major",
+      "chords": "Dm7 G7 Cmaj7"
+    },
+    {
+      "key": "C",
+      "mode": "major",
+      "chords": "Cmaj7 Am7 Dm7 G7 Cmaj7"
+    },
+    {
+      "key": "C",
+      "mode": "major",
+      "chords": "Cmaj7 Fmaj7 G7 Cmaj7"
+    },
+    {
+      "key": "C",
+      "mode": "major",
+      "chords": "Cmaj7 E7 Am7 Dm7 G7 Cmaj7"
+    },
+    {
+      "key": "C",
+      "mode": "major",
+      "chords": "Dm7 F/G Cmaj7"
+    },
+    {
+      "key": "A",
+      "mode": "minor",
+      "chords": "Bm7b5 E7(b9) Am7"
+    },
+    {
+      "key": "D",
+      "mode": "minor",
+      "chords": "Em7b5 A7 Dm7"
+    },
+    {
+      "key": "E",
+      "mode": "minor",
+      "chords": "F#m7b5 B7 Em7"
+    },
+    {
+      "key": "F",
+      "mode": "major",
+      "chords": "Gm7 C7 Fmaj7"
+    },
+    {
+      "key": "C",
+      "mode": "major",
+      "chords": "Cmaj7 A7 Dm7 G7 Cmaj7"
+    }
+  ]
+}

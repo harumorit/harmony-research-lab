@@ -1,0 +1,75 @@
+{
+  "description": "独自テスト集合。外部楽曲コーパスではない",
+  "cases": [
+    {
+      "symbol": "Bm7-5",
+      "tones": [
+        "B",
+        "D",
+        "F",
+        "A"
+      ]
+    },
+    {
+      "symbol": "Bø7",
+      "tones": [
+        "B",
+        "D",
+        "F",
+        "A"
+      ]
+    },
+    {
+      "symbol": "Bdim7",
+      "tones": [
+        "B",
+        "D",
+        "F",
+        "Ab"
+      ]
+    },
+    {
+      "symbol": "C7(b9,#5)",
+      "tones": [
+        "C",
+        "E",
+        "G#",
+        "Bb",
+        "Db"
+      ]
+    },
+    {
+      "symbol": "G7/B",
+      "root": "G",
+      "bass": "B"
+    },
+    {
+      "symbol": "F/G",
+      "root": "F",
+      "bass": "G"
+    },
+    {
+      "symbol": "C6/9",
+      "root": "C",
+      "bass": null
+    },
+    {
+      "symbol": "Cmaj7",
+      "tones": [
+        "C",
+        "E",
+        "G",
+        "B"
+      ]
+    },
+    {
+      "symbol": "Cm7",
+      "tones": [
+        "C",
+        "Eb",
+        "G",
+        "Bb"
+      ]
+    }
+  ]
+}
